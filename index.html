@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Пазл: Музей Боевой Славы</title>
+    <style>
+        :root {
+            --primary-color: #2c3e50;
+            --accent-color: #c0392b;
+            --bg-color: #ecf0f1;
+            --text-color: #333;
+            --slot-bg: #bdc3c7;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 10px;
+        }
+
+        /* UI Screens */
+        .screen {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            width: 100%;
+            max-width: 900px;
+            background: white;
+            padding: 2rem;
+            border-radius: 15px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            animation: fadeIn 0.5s ease;
+        }
+
+        .screen.active {
+            display: flex;
+        }
+
+        h1, h2 {
+            margin-bottom: 1rem;
+            color: var(--primary-color);
+        }
+
+        p {
+            font-size: 1.1rem;
+            margin-bottom: 1.5rem;
+            line-height: 1.5;
+        }
+
+        .btn {
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            font-size: 1.2rem;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background 0.3s;
+            font-weight: bold;
+            text-decoration: none; /* Для ссылок-кнопок */
+            display: inline-block;
+            margin: 5px;
+        }
+
+        .btn:hover {
+            background-color: #34495e;
+        }
+
+        .btn-restart {
+            background-color: var(--accent-color);
+        }
+        
+        .btn-video {
+            background-color: #e74c3c; /* Красный цвет для видео */
+        }
+        .btn-video:hover {
+            background-color: #c0392b;
+        }
+
+        /* Стиль для отключенной кнопки */
+        .btn:disabled {
+            background-color: #95a5a6;
+            cursor: not-allowed;
+            opacity: 0.6;
+        }
+
+        /* Game Header */
+        .game-header {
+            display: flex;
+            justify-content: space-between;
+            width: 100%;
+            margin-bottom: 15px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            padding: 0 10px;
+        }
+
+        .timer {
+            color: var(--accent-color);
+            font-size: 1.5rem;
+        }
+
+        /* Reference Image */
+        .reference-container {
+            margin-bottom: 15px;
+            text-align: center;
+        }
+        
+        .reference-container img {
+            max-height: 100px;
+            border: 2px solid #ddd;
+            border-radius: 5px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        
+        .reference-label {
+            font-size: 0.8rem;
+            color: #7f8c8d;
+            margin-bottom: 5px;
+            display: block;
+        }
+
+        /* Game Area Layout */
+        .game-area {
+            display: flex;
+            flex-direction: row; /* Pieces Left, Board Right */
+            gap: 20px;
+            width: 100%;
+            justify-content: center;
+            align-items: flex-start;
+        }
+
+        @media (max-width: 768px) {
+            .game-area {
+                flex-direction: column-reverse; /* On mobile, pieces bottom, board top */
+                align-items: center;
+            }
+            .pieces-pool {
+                max-width: 100%;
+                overflow-x: auto;
+                justify-content: flex-start;
+                padding-bottom: 10px;
+            }
+        }
+
+        /* Puzzle Board (Right Side) */
+        .puzzle-board {
+            position: relative;
+            background-color: #ddd;
+            border: 2px solid var(--primary-color);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+            display: grid;
+            /* Grid template set via JS */
+        }
+
+        .slot {
+            background-color: rgba(255,255,255,0.2);
+            border: 1px dashed rgba(0,0,0,0.2);
+            position: relative;
+            z-index: 1;
+        }
+
+        /* Pieces Pool (Left Side) */
+        .pieces-pool {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            width: 300px;
+            min-height: 200px;
+            padding: 10px;
+            background: #f7f9f9;
+            border-radius: 10px;
+            justify-content: center;
+            align-content: flex-start;
+        }
+
+        /* The Puzzle Piece */
+        .piece {
+            cursor: grab;
+            position: relative;
+            z-index: 10;
+            /* Внутренняя тень-рамка, чтобы белые куски были видны */
+            box-shadow: 2px 2px 5px rgba(0,0,0,0.2), inset 0 0 0 2px rgba(44, 62, 80, 0.5);
+            transition: transform 0.1s;
+            touch-action: none;
+            border-radius: 4px;
+        }
+
+        .piece:active {
+            cursor: grabbing;
+            transform: scale(1.05);
+            z-index: 100;
+            box-shadow: 5px 5px 15px rgba(0,0,0,0.3), inset 0 0 0 2px var(--accent-color);
+        }
+
+        .piece.placed {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100% !important;
+            height: 100% !important;
+            cursor: default;
+            box-shadow: none;
+            border: none;
+            z-index: 5;
+            box-shadow: inset 0 0 0 1px rgba(255,255,255,0.2); 
+            border-radius: 0;
+        }
+
+        /* Animations */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .final-message {
+            font-size: 2rem;
+            color: #27ae60;
+            font-weight: bold;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+
+        #loading {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(255,255,255,0.9);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            font-size: 1.5rem;
+            color: var(--primary-color);
+        }
+
+    </style>
+</head>
+<body>
+
+    <div id="loading">Загрузка изображения...</div>
+
+    <!-- 1. Video Screen (New First Screen) -->
+    <div id="video-screen" class="screen active">
+        <h1>Вступление</h1>
+        <p>Перед входом в музей вам надо ознакомиться с историей 150-й Идрицко-Берлинской стрелковой дивизии и пройти игру.</p>
+        
+        <a href="https://drive.google.com/file/d/1-T8xPzf2LbAFgkLw0Hk1H7oPsy_iavLD/view?usp=sharing" target="_blank" class="btn btn-video" onclick="unlockGame()">
+            ▶ Смотреть видеоролик
+        </a>
+        
+        <p style="margin-top: 2rem; font-size: 0.9rem; color: #7f8c8d;">После просмотра видео нажмите кнопку ниже, чтобы приступить к заданию.</p>
+        
+        <button id="btn-start-game" class="btn" onclick="showScreen('start')" disabled title="Сначала посмотрите видео">Перейти к игре</button>
+    </div>
+
+    <!-- 2. Start Screen (Instructions) -->
+    <div id="start-screen" class="screen">
+        <h1>Исторический Пазл</h1>
+        <p>Добро пожаловать в интерактивную игру.</p>
+        <p>Ваша задача: собрать 3 исторических изображения.<br>
+           У вас есть ровно <strong>15 секунд</strong> на каждый пазл.<br>
+           Кусочки находятся <strong>слева</strong>, собирать нужно <strong>справа</strong>.</p>
+        <p style="color: var(--accent-color); font-size: 0.9rem;">Внимание: Если вы не успеете, игра начнется с самого начала!</p>
+        <button class="btn" onclick="startGame()">Начать Игру</button>
+    </div>
+
+    <!-- 3. Game Screen -->
+    <div id="game-screen" class="screen">
+        <div class="game-header">
+            <span id="level-display">Уровень: 1/3</span>
+            <span id="timer-display" class="timer">30s</span>
+        </div>
+
+        <div class="reference-container">
+            <span class="reference-label">Образец:</span>
+            <img id="ref-img" src="" alt="Образец">
+        </div>
+
+        <div class="game-area">
+            <!-- Left: Pieces -->
+            <div id="pieces-pool" class="pieces-pool">
+                <!-- Pieces generated here -->
+            </div>
+
+            <!-- Right: Drop Zone -->
+            <div id="puzzle-board" class="puzzle-board">
+                <!-- Slots generated here -->
+            </div>
+        </div>
+    </div>
+
+    <!-- 4. Game Over Screen -->
+    <div id="game-over-screen" class="screen">
+        <h2 style="color: var(--accent-color)">Время вышло!</h2>
+        <p>К сожалению, вы не успели собрать пазл вовремя.</p>
+        <p>Придется начать испытание с самого начала.</p>
+        <button class="btn btn-restart" onclick="restartGame()">Начать заново</button>
+    </div>
+
+    <!-- 5. Win Screen -->
+    <div id="win-screen" class="screen">
+        <h2>Поздравляем!</h2>
+        <p class="final-message">Молодцы! Вам открылся доступ к третьему заданию!</p>
+        
+        <!-- Добавлено новое сообщение -->
+        <p style="margin-top: 2rem; font-weight: bold; color: var(--primary-color); border: 2px dashed var(--accent-color); padding: 15px; border-radius: 10px;">
+            Для прохождения следующей локации просканируйте QR код на столе
+        </p>
+
+        <button class="btn" onclick="location.reload()">Начать сначала</button>
+    </div>
+
+    <script>
+        const imageIds = [
+            "1sMSmHSR7LaFwEHSVC8LqR6EwuJexuStI",
+            "1JTfc9R_14Ne6Jj3TG29aiKrzlcvfFBys",
+            "13hjZlgjhE89svGL-PhqIX__ldcvu0lds"
+        ];
+        
+        const imageUrls = imageIds.map(id => `https://lh3.googleusercontent.com/d/${id}`);
+
+        const ROWS = 3;
+        const COLS = 3;
+        const TIME_LIMIT = 15;
+
+        let currentLevel = 0;
+        let timerInterval;
+        let timeLeft = TIME_LIMIT;
+        let draggedPiece = null;
+        let piecesPlaced = 0;
+        
+        const screens = {
+            video: document.getElementById('video-screen'),
+            start: document.getElementById('start-screen'),
+            game: document.getElementById('game-screen'),
+            over: document.getElementById('game-over-screen'),
+            win: document.getElementById('win-screen')
+        };
+        const loadingOverlay = document.getElementById('loading');
+        const timerDisplay = document.getElementById('timer-display');
+        const levelDisplay = document.getElementById('level-display');
+        const refImg = document.getElementById('ref-img');
+        const pool = document.getElementById('pieces-pool');
+        const board = document.getElementById('puzzle-board');
+
+        // Функция разблокировки кнопки после клика по видео
+        function unlockGame() {
+            const btn = document.getElementById('btn-start-game');
+            btn.disabled = false;
+            btn.style.animation = "pulse 1s infinite"; // Добавляем пульсацию для привлечения внимания
+            setTimeout(() => { btn.style.animation = "none"; }, 3000); // Убираем пульсацию через 3 сек
+        }
+
+        function showScreen(screenName) {
+            Object.values(screens).forEach(s => s.classList.remove('active'));
+            screens[screenName].classList.add('active');
+        }
+
+        function startGame() {
+            currentLevel = 0;
+            startLevel();
+        }
+
+        function restartGame() {
+            currentLevel = 0;
+            // Возвращаемся к экрану инструкций (или видео, если хотите)
+            showScreen('start');
+        }
+
+        function startLevel() {
+            if (currentLevel >= imageUrls.length) {
+                showScreen('win');
+                return;
+            }
+
+            timeLeft = TIME_LIMIT;
+            piecesPlaced = 0;
+            clearInterval(timerInterval);
+            
+            showScreen('game');
+            loadingOverlay.style.display = 'flex';
+            levelDisplay.textContent = `Уровень: ${currentLevel + 1}/${imageUrls.length}`;
+            timerDisplay.textContent = `${timeLeft}s`;
+            timerDisplay.style.color = '#c0392b';
+
+            const img = new Image();
+            img.crossOrigin = "Anonymous";
+            img.src = imageUrls[currentLevel];
+            
+            img.onload = () => {
+                loadingOverlay.style.display = 'none';
+                refImg.src = img.src;
+                createPuzzle(img);
+                startTimer();
+            };
+
+            img.onerror = () => {
+                loadingOverlay.style.display = 'none';
+                alert("Ошибка загрузки изображения. Попробуйте обновить страницу.");
+            };
+        }
+
+        function startTimer() {
+            timerDisplay.style.color = 'var(--text-color)';
+            timerInterval = setInterval(() => {
+                timeLeft--;
+                timerDisplay.textContent = `${timeLeft}s`;
+                
+                if (timeLeft <= 10) {
+                    timerDisplay.style.color = 'red';
+                }
+
+                if (timeLeft <= 0) {
+                    clearInterval(timerInterval);
+                    showScreen('over');
+                }
+            }, 1000);
+        }
+
+        // Функция для проверки, является ли фрагмент чисто белым
+        function isPieceSolidWhite(img, col, row, cols, rows) {
+            try {
+                const canvas = document.createElement('canvas');
+                // Используем небольшой размер для анализа скорости
+                const analyzeW = 50;
+                const analyzeH = 50;
+                canvas.width = analyzeW;
+                canvas.height = analyzeH;
+                
+                const ctx = canvas.getContext('2d');
+                
+                const sx = col * (img.naturalWidth / cols);
+                const sy = row * (img.naturalHeight / rows);
+                const sw = img.naturalWidth / cols;
+                const sh = img.naturalHeight / rows;
+                
+                // Рисуем фрагмент картинки на невидимом холсте
+                ctx.drawImage(img, sx, sy, sw, sh, 0, 0, analyzeW, analyzeH);
+                
+                const imageData = ctx.getImageData(0, 0, analyzeW, analyzeH);
+                const data = imageData.data;
+                
+                // Проверяем пиксели
+                for (let i = 0; i < data.length; i += 4) {
+                    const r = data[i];
+                    const g = data[i+1];
+                    const b = data[i+2];
+                    
+                    // Если пиксель хоть немного темный (текст, картинка, тень), считаем, что это не пустой фрагмент
+                    // Порог 230 позволяет игнорировать шумы сканирования, но замечать текст
+                    if (r < 230 || g < 230 || b < 230) {
+                        return false; 
+                    }
+                }
+                return true; // Фрагмент белый
+            } catch (e) {
+                console.warn("Не удалось проанализировать фрагмент, считаем его обычным.", e);
+                return false;
+            }
+        }
+
+        function createPuzzle(imageObj) {
+            pool.innerHTML = '';
+            board.innerHTML = '';
+
+            const maxWidth = Math.min(window.innerWidth - 40, 400);
+            const scale = maxWidth / imageObj.naturalWidth;
+            const boardWidth = maxWidth;
+            const boardHeight = imageObj.naturalHeight * scale;
+
+            board.style.width = `${boardWidth}px`;
+            board.style.height = `${boardHeight}px`;
+            board.style.gridTemplateColumns = `repeat(${COLS}, 1fr)`;
+            board.style.gridTemplateRows = `repeat(${ROWS}, 1fr)`;
+
+            const pieceWidth = boardWidth / COLS;
+            const pieceHeight = boardHeight / ROWS;
+
+            let pieces = [];
+
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    const index = r * COLS + c;
+                    
+                    const slot = document.createElement('div');
+                    slot.classList.add('slot');
+                    slot.dataset.index = index;
+                    board.appendChild(slot);
+
+                    const piece = document.createElement('div');
+                    piece.classList.add('piece');
+                    piece.dataset.index = index;
+                    // Размеры задаются здесь жестко в пикселях
+                    piece.style.width = `${pieceWidth}px`;
+                    piece.style.height = `${pieceHeight}px`;
+                    piece.style.backgroundImage = `url(${imageObj.src})`;
+                    piece.style.backgroundSize = `${boardWidth}px ${boardHeight}px`;
+                    piece.style.backgroundPosition = `-${c * pieceWidth}px -${r * pieceHeight}px`;
+                    
+                    // ПРОВЕРКА: Если фрагмент белый, ставим его сразу
+                    if (isPieceSolidWhite(imageObj, c, r, COLS, ROWS)) {
+                        piece.classList.add('placed');
+                        piece.style.position = 'absolute';
+                        piece.style.left = '0';
+                        piece.style.top = '0';
+                        piece.style.width = '100%';
+                        piece.style.height = '100%';
+                        // Убираем тень/рамку
+                        piece.style.boxShadow = 'inset 0 0 0 1px rgba(255,255,255,0.2)'; 
+                        piece.style.borderRadius = '0';
+                        
+                        slot.appendChild(piece);
+                        piecesPlaced++;
+                    } else {
+                        // Иначе добавляем в список для сборки
+                        pieces.push(piece);
+                    }
+                }
+            }
+            
+            // Если вдруг вся картинка белая (маловероятно), завершаем уровень
+            if (piecesPlaced === ROWS * COLS) {
+                 setTimeout(() => checkWinCondition(), 100);
+                 return;
+            }
+
+            pieces.sort(() => Math.random() - 0.5);
+            pieces.forEach(p => {
+                pool.appendChild(p);
+                addDragEvents(p);
+            });
+        }
+
+        let activePiece = null;
+        let initialX, initialY, currentX, currentY;
+        let xOffset = 0, yOffset = 0;
+
+        function addDragEvents(piece) {
+            piece.addEventListener('mousedown', dragStart);
+            piece.addEventListener('touchstart', dragStart, {passive: false});
+        }
+
+        function dragStart(e) {
+            if (e.target.classList.contains('placed')) return;
+
+            activePiece = e.target;
+            
+            if (e.type === "touchstart") {
+                initialX = e.touches[0].clientX - xOffset;
+                initialY = e.touches[0].clientY - yOffset;
+            } else {
+                initialX = e.clientX - xOffset;
+                initialY = e.clientY - yOffset;
+            }
+
+            const rect = activePiece.getBoundingClientRect();
+            
+            activePiece.style.position = 'fixed';
+            activePiece.style.left = rect.left + 'px';
+            activePiece.style.top = rect.top + 'px';
+            // Мы явно задаем ширину и высоту при начале перетаскивания
+            activePiece.style.width = rect.width + 'px';
+            activePiece.style.height = rect.height + 'px';
+            activePiece.style.zIndex = 1000;
+            
+            if (e.type === "touchstart") {
+                initialX = e.touches[0].clientX - rect.left;
+                initialY = e.touches[0].clientY - rect.top;
+            } else {
+                initialX = e.clientX - rect.left;
+                initialY = e.clientY - rect.top;
+            }
+
+            document.addEventListener('mouseup', dragEnd);
+            document.addEventListener('mousemove', drag);
+            document.addEventListener('touchend', dragEnd);
+            document.addEventListener('touchmove', drag, {passive: false});
+        }
+
+        function drag(e) {
+            if (!activePiece) return;
+            e.preventDefault();
+
+            let clientX, clientY;
+            
+            if (e.type === "touchmove") {
+                clientX = e.touches[0].clientX;
+                clientY = e.touches[0].clientY;
+            } else {
+                clientX = e.clientX;
+                clientY = e.clientY;
+            }
+
+            currentX = clientX - initialX;
+            currentY = clientY - initialY;
+
+            activePiece.style.left = `${currentX}px`;
+            activePiece.style.top = `${currentY}px`;
+        }
+
+        function dragEnd(e) {
+            if (!activePiece) return;
+
+            document.removeEventListener('mouseup', dragEnd);
+            document.removeEventListener('mousemove', drag);
+            document.removeEventListener('touchend', dragEnd);
+            document.removeEventListener('touchmove', drag);
+
+            const pieceRect = activePiece.getBoundingClientRect();
+            const pieceCenterX = pieceRect.left + pieceRect.width / 2;
+            const pieceCenterY = pieceRect.top + pieceRect.height / 2;
+
+            activePiece.style.display = 'none';
+            let elemBelow = document.elementFromPoint(pieceCenterX, pieceCenterY);
+            activePiece.style.display = 'block';
+
+            if (!elemBelow) {
+                returnToPool(activePiece);
+                return;
+            }
+
+            const slot = elemBelow.closest('.slot');
+
+            if (slot && !slot.hasChildNodes()) {
+                const pieceIndex = parseInt(activePiece.dataset.index);
+                const slotIndex = parseInt(slot.dataset.index);
+
+                if (pieceIndex === slotIndex) {
+                    snapToSlot(activePiece, slot);
+                } else {
+                    returnToPool(activePiece);
+                }
+            } else {
+                returnToPool(activePiece);
+            }
+
+            activePiece = null;
+        }
+
+        function snapToSlot(piece, slot) {
+            piece.style.position = 'absolute';
+            piece.style.left = '0';
+            piece.style.top = '0';
+            piece.style.width = '100%';
+            piece.style.height = '100%';
+            piece.style.zIndex = '';
+            piece.classList.add('placed');
+            
+            piece.removeEventListener('mousedown', dragStart);
+            piece.removeEventListener('touchstart', dragStart);
+
+            slot.appendChild(piece);
+            
+            piecesPlaced++;
+            checkWinCondition();
+        }
+
+        function returnToPool(piece) {
+            // ИСПРАВЛЕНИЕ: Мы НЕ сбрасываем width и height, чтобы они не исчезли.
+            piece.style.position = 'relative';
+            piece.style.left = '';
+            piece.style.top = '';
+            piece.style.zIndex = '';
+            
+            // Важно: мы не очищаем width/height, они остаются такими, какими были заданы при создании.
+            
+            piece.scrollIntoView({behavior: "smooth", block: "nearest", inline: "nearest"});
+        }
+
+        function checkWinCondition() {
+            if (piecesPlaced === ROWS * COLS) {
+                clearInterval(timerInterval);
+                setTimeout(() => {
+                    currentLevel++;
+                    startLevel();
+                }, 500);
+            }
+        }
+
+    </script>
+</body>
+</html>
